@@ -1,0 +1,6 @@
+CREATE TABLE verifications (
+    reference VARCHAR(25) PRIMARY KEY,
+    document_present BOOLEAN NOT NULL,
+    status VARCHAR(32) NOT NULL CHECK (status IN ('DOCUMENT_PRESENT', 'REVIEW_REQUIRED')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
