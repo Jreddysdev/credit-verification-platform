@@ -14,6 +14,7 @@ class VerificationStoreIT {
     @Autowired JdbcTemplate jdbc;
 
     @BeforeEach void clean() {
+        jdbc.update("DELETE FROM verification_outbox WHERE reference LIKE 'DEMO-IT%'");
         jdbc.update("DELETE FROM verifications WHERE reference LIKE 'DEMO-IT%'");
     }
 
@@ -35,6 +36,13 @@ class VerificationStoreIT {
             () -> store.save(new VerificationApplication.Request("DEMO-IT003", false)));
         assertEquals(409, ex.getStatusCode().value());
         assertEquals("DOCUMENT_PRESENT", store.find("DEMO-IT003").status());
+    }
+
+    @Test void retryCreatesOnlyOneOutboxEvent() {
+        var request = new VerificationApplication.Request("DEMO-IT005", true);
+        store.save(request);
+        store.save(request);
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM verification_outbox WHERE reference = ?", Integer.class, request.reference()));
     }
 
     @Test void unknownReferenceReturnsNotFound() {
