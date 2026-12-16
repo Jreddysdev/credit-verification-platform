@@ -14,10 +14,13 @@ public class VerificationStore {
     @Transactional
     public VerificationApplication.Result save(VerificationApplication.Request request) {
         String status = request.documentPresent() ? "DOCUMENT_PRESENT" : "REVIEW_REQUIRED";
-        jdbc.update("""
+        int inserted = jdbc.update("""
             INSERT INTO verifications(reference, document_present, status)
             VALUES (?, ?, ?) ON CONFLICT (reference) DO NOTHING
             """, request.reference(), request.documentPresent(), status);
+        if (inserted == 1) {
+            jdbc.update("INSERT INTO verification_outbox(event_id, reference, status) VALUES (?, ?, ?)", java.util.UUID.randomUUID(), request.reference(), status);
+        }
         var stored = jdbc.queryForObject(
             "SELECT reference, document_present, status FROM verifications WHERE reference = ?",
             (rs, row) -> new Stored(rs.getString("reference"), rs.getBoolean("document_present"), rs.getString("status")),
