@@ -21,14 +21,54 @@ services:
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093,INTERNAL://0.0.0.0:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092,INTERNAL://kafka:29092
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,INTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:29092 --list >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+  api:
+    profiles: ["fullstack"]
+    build: .
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/verification
+      DB_USER: verification
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a local demo password}
+      JWT_SECRET: ${JWT_SECRET:-}
+      EVENTS_ENABLED: "true"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+    depends_on:
+      db:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+  web:
+    profiles: ["fullstack"]
+    build: ./frontend
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:8088:80"
+  load:
+    profiles: ["load"]
+    image: grafana/k6:1.0.0
+    environment:
+      BASE_URL: http://web
+      LOAD_TOKEN: ${LOAD_TOKEN:-}
+      RUN_ID: ${RUN_ID:-}
+    volumes:
+      - ./performance:/scripts:ro
+    command: ["run", "/scripts/load.js"]
 volumes:
   verification-data:
