@@ -24,6 +24,7 @@ jobs:
           --health-retries 10
     env:
       POSTGRES_PASSWORD: ci-ephemeral-password
+      JWT_SECRET: ci-only-signing-key-not-for-production-123456
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
