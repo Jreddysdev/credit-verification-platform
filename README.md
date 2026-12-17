@@ -62,3 +62,27 @@ Open http://127.0.0.1:4200 and paste the token into API session. Submit or retri
 
 ## Browser testing
 From frontend, run npm install and npx playwright install chromium. Run npm run test:ui for isolated UI tests with mocked HTTP responses. With a disposable PostgreSQL database and the backend running on port 8080, export the same JWT_SECRET used by the backend and run npm run test:e2e. These tests create synthetic records. GitHub Actions provisions its own database and runs the browser suites independently; Kafka is disabled in the browser job and tested separately. Failure traces and backend logs are retained as CI artifacts. Dependency lockfile and production identity provider remain outstanding.
+
+## Containerized full stack
+For a disposable local environment, export POSTGRES_PASSWORD and JWT_SECRET as shown above, then run:
+
+```bash
+docker compose --profile fullstack up -d --build
+curl -fsS http://127.0.0.1:8080/actuator/health
+```
+Open http://127.0.0.1:8088 and paste a short-lived WRITER token from the local script. Nginx serves the compiled Angular application and proxies /api to Spring Boot. Kafka uses separate internal and host listeners; PostgreSQL and Kafka are local development instances. Host ports bind to loopback. No AWS resources are required.
+
+## Performance testing
+Run only against a disposable local stack, never against production. After startup and a successful health check, generate a token and a new run identifier:
+
+```bash
+export LOAD_TOKEN=$(python3 scripts/dev-token.py WRITER)
+export RUN_ID=$(python3 -c 'import secrets; print(secrets.token_hex(4).upper())')
+docker compose --profile load run --rm load
+```
+The k6 scenario ramps to 5 then 10 virtual users over 40 seconds. Each iteration creates and retrieves a unique synthetic record. Initial acceptance targets: p95 HTTP latency below 500 ms, HTTP failure rate below 1%, and check success above 99%. These are targets, not benchmark results. CI also checks that every outbox event was published and consumed before tearing down the disposable stack. Use CI artifacts for actual measurements. This is a small local benchmark, not a production capacity or availability claim.
+
+Stop containers with docker compose --profile fullstack --profile load down. Adding -v deletes the local database volume; only use it for disposable test data.
+
+## CI environment troubleshooting
+Build #46 passed all 19 backend tests and Angular compilation, but Chromium installation failed because ubuntu-latest resolved to an unsupported OS for the pinned Playwright version. CI runners are now explicitly pinned to Ubuntu 24.04; the corrective build and the new container/load job require validation.
