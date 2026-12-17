@@ -27,6 +27,9 @@ test('writer submits, retries, sees conflict; reader retrieves stored result', a
   await page.getByLabel('Reference', {exact: true}).fill(ref);
   await page.getByRole('button', {name: 'Find result'}).click();
   await expect(page.locator('dd').last()).toHaveText('Document present');
+  await page.getByLabel('Reference', {exact: true}).fill(reference());
+  await page.getByRole('button', {name: 'Find result'}).click();
+  await expect(page.getByRole('alert')).toHaveText('No matching verification was found.');
 });
 
 test('reader cannot write and invalid token cannot read', async ({page}) => {
