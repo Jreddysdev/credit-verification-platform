@@ -26,6 +26,8 @@ class VerificationKafkaIT {
     @Autowired KafkaTemplate<String, String> kafka;
     @Autowired ObjectMapper mapper;
     @Autowired org.springframework.kafka.test.EmbeddedKafkaBroker broker;
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+    VerificationEventConsumer auditConsumer;
 
     @Test void publishesAndConsumesOutboxEvent() {
         String reference = "DEMO-K" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase();
@@ -84,5 +86,17 @@ class VerificationKafkaIT {
                 assertEquals(1, jdbc.queryForObject(
                     "SELECT COUNT(*) FROM processed_verification_events WHERE event_id = ?", Integer.class, marker)));
         }
+    }
+
+    @Test void transientFailureRetriesAndRecovers() throws Exception {
+        UUID id = UUID.randomUUID();
+        String payload = mapper.writeValueAsString(new OutboxPublisher.Event(id, "DEMO-RETRY01", "DOCUMENT_PRESENT"));
+        org.mockito.Mockito.doThrow(new org.springframework.dao.TransientDataAccessResourceException("Simulated temporary outage"))
+            .doCallRealMethod().when(auditConsumer).consume(payload);
+        kafka.send("verification.completed.v1", "DEMO-RETRY01", payload).get(10, TimeUnit.SECONDS);
+        await().atMost(Duration.ofSeconds(45)).untilAsserted(() -> {
+            assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM processed_verification_events WHERE event_id = ?", Integer.class, id));
+            org.mockito.Mockito.verify(auditConsumer, org.mockito.Mockito.times(2)).consume(payload);
+        });
     }
 }
