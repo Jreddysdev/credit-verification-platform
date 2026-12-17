@@ -32,7 +32,12 @@ Expected: DOCUMENT_PRESENT. Identical submissions return the existing record; co
 The database primary key enforces uniqueness even for concurrent requests. INSERT ON CONFLICT DO NOTHING followed by a read avoids a check-then-insert race under PostgreSQL's default READ COMMITTED isolation. Flyway versions the schema. Parameterized SQL keeps request values separate from SQL syntax.
 
 ## Validation status
-Controller test source is included; build and database integration tests have not yet been executed for this revision. Authentication, Kafka, Angular and AWS EKS deployment are planned. Do not expose this unauthenticated demo to the internet.
+CI build #8 passed 3 controller and 5 database tests. The newer Kafka consumer and broker tests are pending validation. Authentication, Angular and AWS EKS deployment are planned. Do not expose this unauthenticated demo to the internet.
 
 ## Stop the database
 `docker compose down` stops the database while retaining local data. `docker compose down -v` also deletes the local demo data.
+
+## Event processing
+Start the local broker with `docker compose up -d kafka`, then set `EVENTS_ENABLED=true` before running Spring Boot. The outbox publisher sends JSON to verification.completed.v1; the audit consumer uses a database primary key on event_id to suppress duplicate processing. Delivery is at least once, not exactly once. The broker is a single-node, plaintext development instance, not a production cluster. Retry/dead-letter policy and outage recovery tests remain future work.
+
+Run broker integration tests against a disposable PostgreSQL database using `mvn -Dtest=VerificationKafkaIT test`. Tests use an embedded Kafka broker, not the Compose broker.
