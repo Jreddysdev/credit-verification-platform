@@ -4,7 +4,9 @@
   "private": true,
   "scripts": {
     "start": "ng serve --host 127.0.0.1 --proxy-config proxy.conf.json",
-    "build": "ng build"
+    "build": "ng build",
+    "test:ui": "playwright test ui.spec.ts",
+    "test:e2e": "playwright test e2e.spec.ts"
   },
   "dependencies": {
     "@angular/common": "^20.3.0",
@@ -20,6 +22,7 @@
     "@angular/build": "^20.3.0",
     "@angular/cli": "^20.3.0",
     "@angular/compiler-cli": "^20.3.0",
-    "typescript": "~5.9.2"
+    "typescript": "~5.9.2",
+    "@playwright/test": "1.56.1"
   }
 }
