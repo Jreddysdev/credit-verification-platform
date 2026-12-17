@@ -34,7 +34,7 @@ Expected: DOCUMENT_PRESENT. Identical submissions return the existing record; co
 The database primary key enforces uniqueness even for concurrent requests. INSERT ON CONFLICT DO NOTHING followed by a read avoids a check-then-insert race under PostgreSQL's default READ COMMITTED isolation. Flyway versions the schema. Parameterized SQL keeps request values separate from SQL syntax.
 
 ## Validation status
-[CI build #20](https://github.com/Jreddysdev/credit-verification-platform/actions/runs/49984436902) passed 12 tests, including Kafka recovery. The subsequent security changes await CI verification. Angular and AWS EKS deployment remain planned. Do not expose this local demo directly to the internet.
+[CI build #20](https://github.com/Jreddysdev/credit-verification-platform/actions/runs/49984436902) passed 12 tests, including Kafka recovery. CI build #29 passed the security revision after enabling observability in the integration test context. Build #28 exposed a missing Prometheus endpoint in that test context. The Angular dashboard source is now included; frontend build and browser integration validation remain pending. AWS EKS deployment remains planned. Do not expose this local demo directly to the internet.
 
 ## Stop the database
 `docker compose down` stops the database while retaining local data. `docker compose down -v` also deletes the local demo data.
@@ -49,3 +49,13 @@ The embedded Kafka suite exercises malformed message routing and a simulated tra
 
 ## API security
 Spring Security validates HS256 bearer tokens, issuer, audience, expiry and role claims. READER can retrieve records, WRITER can create and retrieve, MONITOR can scrape Prometheus, and health is public. All other routes are denied. The signing key is supplied through JWT_SECRET; the local script creates 15-minute demo tokens and is not a login service. The CI key is disposable and must never be used outside CI. Production deployment should use a managed OIDC issuer with asymmetric keys, TLS and secret management. Run security tests with `mvn -Dtest=VerificationSecurityIT test` against a disposable database. Monitoring configuration in the separate SRE repository needs a MONITOR token before scraping this revision.
+
+## Angular dashboard
+With the backend running locally and the same JWT_SECRET available in a terminal, generate a development token using `python3 scripts/dev-token.py WRITER`. In a separate terminal run:
+
+```bash
+cd frontend
+npm install
+npm start
+```
+Open http://127.0.0.1:4200 and paste the token into API session. Submit or retrieve a synthetic reference. The development proxy forwards /api to localhost:8080; the token stays in component memory. Node.js 22 (22.12 or later) is required. The dashboard does not implement a production login flow or persistent token storage. Run `npm run build` to compile the frontend.
