@@ -2,6 +2,12 @@
 
 A personal engineering lab for synthetic document verification workflows. This is not a credit scoring or lending decision system.
 
+## Architecture and implementation
+
+`Angular → Nginx → Spring Boot → PostgreSQL → transactional outbox → Kafka → idempotent audit consumer`
+
+**Verified:** [Build #66](https://github.com/Jreddysdev/credit-verification-platform/actions/runs/49995227596) passed backend, frontend, browser and container/load jobs. See the benchmark below and the companion [observability lab](https://github.com/Jreddysdev/sre-observability-lab).
+
 ## Current implementation
 - Java 21, Spring Boot REST API, Bean Validation
 - PostgreSQL persistence using JdbcTemplate and Flyway
@@ -34,7 +40,7 @@ Expected: DOCUMENT_PRESENT. Identical submissions return the existing record; co
 The database primary key enforces uniqueness even for concurrent requests. INSERT ON CONFLICT DO NOTHING followed by a read avoids a check-then-insert race under PostgreSQL's default READ COMMITTED isolation. Flyway versions the schema. Parameterized SQL keeps request values separate from SQL syntax.
 
 ## Validation status
-[CI build #20](https://github.com/Jreddysdev/credit-verification-platform/actions/runs/49984436902) passed 12 tests, including Kafka recovery. CI build #29 passed the security revision after enabling observability in the integration test context. Build #28 exposed a missing Prometheus endpoint in that test context. The Angular dashboard source is now included; the Angular production build passed in [CI build #41](https://github.com/Jreddysdev/credit-verification-platform/actions/runs/49987327401). Browser tests added subsequently await validation. AWS EKS deployment remains planned. Do not expose this local demo directly to the internet.
+[CI build #20](https://github.com/Jreddysdev/credit-verification-platform/actions/runs/49984436902) passed 12 tests, including Kafka recovery. CI build #29 passed the security revision after enabling observability in the integration test context. Build #28 exposed a missing Prometheus endpoint in that test context. The Angular dashboard source is now included; the Angular production build passed in [CI build #41](https://github.com/Jreddysdev/credit-verification-platform/actions/runs/49987327401). Browser and container/load tests subsequently passed in build #66. AWS EKS deployment remains planned. Do not expose this local demo directly to the internet.
 
 ## Stop the database
 `docker compose down` stops the database while retaining local data. `docker compose down -v` also deletes the local demo data.
@@ -85,10 +91,10 @@ The k6 scenario ramps to 5 then 10 virtual users over 40 seconds. Each iteration
 Stop containers with docker compose --profile fullstack --profile load down. Adding -v deletes the local database volume; only use it for disposable test data.
 
 ## CI environment troubleshooting
-Build #46 passed all 19 backend tests and Angular compilation, but Chromium installation failed because ubuntu-latest resolved to an unsupported OS for the pinned Playwright version. CI runners are now explicitly pinned to Ubuntu 24.04; the corrective build and the new container/load job require validation.
+Build #46 passed all 19 backend tests and Angular compilation, but Chromium installation failed because ubuntu-latest resolved to an unsupported OS for the pinned Playwright version. CI runners are now explicitly pinned to Ubuntu 24.04; the corrective build and container/load job subsequently passed.
 
 ## Measured local benchmark (December 17, 2026 UTC)
-[CI build #56, container-load job](https://github.com/Jreddysdev/credit-verification-platform/actions/runs/49988019027) passed its 40-second, 10-peak-VU test: 1,728 HTTP requests, 43.04 requests/s, 864 iterations, p50 2.06 ms, mean 2.46 ms, p90 3.88 ms, p95 4.95 ms, max 101.16 ms, zero HTTP failures, 3,456/3,456 checks passed, and 864/864 outbox events eventually processed. The overall workflow failed its separate browser job; this does not invalidate the successful container job. Build #58 passed both browser tests but encountered Maven Central HTTP 429 in the Docker build and an asynchronous empty-result race in the Kafka integration test. Subsequent commits add bounded Maven retries and poll using a list assertion; rerun required. These are local CI measurements, not production capacity claims.
+[CI build #56, container-load job](https://github.com/Jreddysdev/credit-verification-platform/actions/runs/49988019027) passed its 40-second, 10-peak-VU test: 1,728 HTTP requests, 43.04 requests/s, 864 iterations, p50 2.06 ms, mean 2.46 ms, p90 3.88 ms, p95 4.95 ms, max 101.16 ms, zero HTTP failures, 3,456/3,456 checks passed, and 864/864 outbox events eventually processed. The overall workflow failed its separate browser job; this does not invalidate the successful container job. Build #58 passed both browser tests but encountered Maven Central HTTP 429 in the Docker build and an asynchronous empty-result race in the Kafka integration test. Subsequent commits add bounded Maven retries and poll using a list assertion; build #66 passed. These are local CI measurements, not production capacity claims.
 
 ## AWS integration
 The companion [Terraform repository](https://github.com/Jreddysdev/terraform-cloud-platform) defines the network and opt-in private ECR repositories for the API and web images. AWS deployment, IAM federation, EKS, RDS and managed Kafka are not provisioned. No cloud apply is part of CI.
