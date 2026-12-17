@@ -1,0 +1,7 @@
+.git
+target
+frontend
+.env
+.env.*
+backend.log
+performance
