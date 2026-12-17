@@ -86,3 +86,9 @@ Stop containers with docker compose --profile fullstack --profile load down. Add
 
 ## CI environment troubleshooting
 Build #46 passed all 19 backend tests and Angular compilation, but Chromium installation failed because ubuntu-latest resolved to an unsupported OS for the pinned Playwright version. CI runners are now explicitly pinned to Ubuntu 24.04; the corrective build and the new container/load job require validation.
+
+## Measured local benchmark (December 17, 2026 UTC)
+[CI build #56, container-load job](https://github.com/Jreddysdev/credit-verification-platform/actions/runs/49988019027) passed its 40-second, 10-peak-VU test: 1,728 HTTP requests, 43.04 requests/s, 864 iterations, p50 2.06 ms, mean 2.46 ms, p90 3.88 ms, p95 4.95 ms, max 101.16 ms, zero HTTP failures, 3,456/3,456 checks passed, and 864/864 outbox events eventually processed. The overall workflow failed its separate browser job; this does not invalidate the successful container job. Build #58 passed both browser tests but encountered Maven Central HTTP 429 in the Docker build and an asynchronous empty-result race in the Kafka integration test. Subsequent commits add bounded Maven retries and poll using a list assertion; rerun required. These are local CI measurements, not production capacity claims.
+
+## AWS integration
+The companion [Terraform repository](https://github.com/Jreddysdev/terraform-cloud-platform) defines the network and opt-in private ECR repositories for the API and web images. AWS deployment, IAM federation, EKS, RDS and managed Kafka are not provisioned. No cloud apply is part of CI.
