@@ -14,16 +14,18 @@ Prerequisites: JDK 21, Maven, Docker Compose. Set a local password in your shell
 
 ```bash
 export POSTGRES_PASSWORD='local-demo-only-change-me'
+export JWT_SECRET=$(openssl rand -hex 32)
 docker compose up -d --wait db
 mvn test
 mvn spring-boot:run
 ```
 
-In another terminal:
+In another terminal with the same JWT_SECRET exported:
 
 ```bash
-curl -X POST http://localhost:8080/api/verifications -H 'Content-Type: application/json' -d '{"reference":"DEMO-1234","documentPresent":true}'
-curl http://localhost:8080/api/verifications/DEMO-1234
+TOKEN=$(python3 scripts/dev-token.py WRITER)
+curl -X POST http://localhost:8080/api/verifications -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"reference":"DEMO-1234","documentPresent":true}'
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/verifications/DEMO-1234
 ```
 
 Expected: DOCUMENT_PRESENT. Identical submissions return the existing record; conflicting input for the same reference returns 409. Unknown references return 404. Invalid requests return 400.
@@ -32,7 +34,7 @@ Expected: DOCUMENT_PRESENT. Identical submissions return the existing record; co
 The database primary key enforces uniqueness even for concurrent requests. INSERT ON CONFLICT DO NOTHING followed by a read avoids a check-then-insert race under PostgreSQL's default READ COMMITTED isolation. Flyway versions the schema. Parameterized SQL keeps request values separate from SQL syntax.
 
 ## Validation status
-[CI build #16](https://github.com/Jreddysdev/credit-verification-platform/actions/runs/49984100118) passed 3 controller, 5 database and 2 embedded Kafka tests. The subsequent failure-recovery tests are pending validation. Authentication, Angular and AWS EKS deployment are planned. Do not expose this unauthenticated demo to the internet.
+[CI build #20](https://github.com/Jreddysdev/credit-verification-platform/actions/runs/49984436902) passed 12 tests, including Kafka recovery. The subsequent security changes await CI verification. Angular and AWS EKS deployment remain planned. Do not expose this local demo directly to the internet.
 
 ## Stop the database
 `docker compose down` stops the database while retaining local data. `docker compose down -v` also deletes the local demo data.
@@ -44,3 +46,6 @@ Run broker integration tests against a disposable PostgreSQL database using `mvn
 
 ## Failure recovery tests
 The embedded Kafka suite exercises malformed message routing and a simulated transient consumer failure. The latter uses a Mockito spy to inject a failure before the real consumer runs; it is not a physical database outage test. Use the CI logs to verify results before claiming the recovery behavior is validated.
+
+## API security
+Spring Security validates HS256 bearer tokens, issuer, audience, expiry and role claims. READER can retrieve records, WRITER can create and retrieve, MONITOR can scrape Prometheus, and health is public. All other routes are denied. The signing key is supplied through JWT_SECRET; the local script creates 15-minute demo tokens and is not a login service. The CI key is disposable and must never be used outside CI. Production deployment should use a managed OIDC issuer with asymmetric keys, TLS and secret management. Run security tests with `mvn -Dtest=VerificationSecurityIT test` against a disposable database. Monitoring configuration in the separate SRE repository needs a MONITOR token before scraping this revision.
