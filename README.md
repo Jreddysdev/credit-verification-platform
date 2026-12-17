@@ -92,3 +92,6 @@ Build #46 passed all 19 backend tests and Angular compilation, but Chromium inst
 
 ## AWS integration
 The companion [Terraform repository](https://github.com/Jreddysdev/terraform-cloud-platform) defines the network and opt-in private ECR repositories for the API and web images. AWS deployment, IAM federation, EKS, RDS and managed Kafka are not provisioned. No cloud apply is part of CI.
+
+## Optional AWS image publication
+The Publish ECR images workflow is manual only and restricted to main. Configure the aws-publish GitHub environment with required approval and main-only deployment branch restrictions, plus AWS_PUBLISH_ROLE_ARN and AWS_REGION variables, after authorized Terraform provisioning. The workflow uses short-lived OIDC credentials and immutable commit SHA image tags. It performs controller tests and Angular compilation before publishing; review full CI results before dispatching. Do not dispatch until authorized; no images have been pushed. An immutable tag already published cannot be overwritten.
