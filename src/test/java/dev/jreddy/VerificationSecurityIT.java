@@ -18,6 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability
 class VerificationSecurityIT {
     @Autowired MockMvc mvc;
     @Value("${verification.security.jwt-secret}") String secret;
