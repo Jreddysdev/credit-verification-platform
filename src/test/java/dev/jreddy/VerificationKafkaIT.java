@@ -36,7 +36,7 @@ class VerificationKafkaIT {
             assertEquals(1, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM verification_outbox WHERE reference = ? AND published_at IS NOT NULL",
                 Integer.class, reference));
-            assertEquals("DOCUMENT_PRESENT", jdbc.queryForObject(
+            assertEquals(java.util.List.of("DOCUMENT_PRESENT"), jdbc.queryForList(
                 "SELECT status FROM processed_verification_events WHERE reference = ?",
                 String.class, reference));
         });
