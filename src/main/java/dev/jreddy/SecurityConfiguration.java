@@ -39,6 +39,7 @@ class SecurityConfiguration {
             .csrf(csrf -> csrf.disable())
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a -> a
+                .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
                 .requestMatchers("/actuator/health").permitAll()
                 .requestMatchers("/actuator/prometheus").hasRole("MONITOR")
                 .requestMatchers(HttpMethod.GET, "/api/verifications/**").hasAnyRole("READER", "WRITER")
