@@ -103,3 +103,47 @@ jobs:
           path: |
             backend.log
             frontend/test-results/
+  container-load:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      POSTGRES_PASSWORD: ci-ephemeral-password
+      JWT_SECRET: ci-only-signing-key-not-for-production-123456
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start full stack
+        run: |
+          docker compose --profile fullstack up -d --build
+          for i in {1..60}; do
+            if curl -fsS http://127.0.0.1:8080/actuator/health && curl -fsS http://127.0.0.1:8088/ >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: Run controlled local load test
+        run: |
+          export LOAD_TOKEN=$(python3 scripts/dev-token.py WRITER)
+          export RUN_ID=$(python3 -c 'import secrets; print(secrets.token_hex(4).upper())')
+          docker compose --profile load run --rm load 2>&1 | tee k6-results.txt
+      - name: Verify outbox processing
+        run: |
+          for i in {1..60}; do
+            pending=$(docker compose exec -T db psql -U verification -d verification -Atc 'SELECT COUNT(*) FROM verification_outbox WHERE published_at IS NULL')
+            missing=$(docker compose exec -T db psql -U verification -d verification -Atc 'SELECT COUNT(*) FROM verification_outbox o LEFT JOIN processed_verification_events p USING(event_id) WHERE p.event_id IS NULL')
+            total=$(docker compose exec -T db psql -U verification -d verification -Atc 'SELECT COUNT(*) FROM verification_outbox')
+            if [ "$pending" = 0 ] && [ "$missing" = 0 ] && [ "$total" -gt 0 ]; then echo "All $total events processed"; exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: Capture diagnostics
+        if: always()
+        run: docker compose --profile fullstack logs --no-color > compose-logs.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: container-load-results
+          path: |
+            k6-results.txt
+            compose-logs.txt
+      - name: Tear down disposable stack
+        if: always()
+        run: docker compose --profile fullstack --profile load down -v
