@@ -35,3 +35,4 @@ jobs:
       - run: mvn -B verify
       - run: mvn -B -Dtest=VerificationStoreIT test
       - run: mvn -B -Dtest=VerificationKafkaIT test
+      - run: mvn -B -Dtest=VerificationSecurityIT test
