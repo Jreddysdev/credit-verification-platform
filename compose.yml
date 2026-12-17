@@ -45,6 +45,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a local demo password}
       JWT_SECRET: ${JWT_SECRET:-}
       EVENTS_ENABLED: "true"
+      TRACE_SAMPLE_RATE: ${TRACE_SAMPLE_RATE:-0.0}
+      OTLP_TRACING_ENDPOINT: ${OTLP_TRACING_ENDPOINT:-http://localhost:4318/v1/traces}
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
     depends_on:
       db:
