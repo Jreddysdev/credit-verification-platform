@@ -34,7 +34,7 @@ Expected: DOCUMENT_PRESENT. Identical submissions return the existing record; co
 The database primary key enforces uniqueness even for concurrent requests. INSERT ON CONFLICT DO NOTHING followed by a read avoids a check-then-insert race under PostgreSQL's default READ COMMITTED isolation. Flyway versions the schema. Parameterized SQL keeps request values separate from SQL syntax.
 
 ## Validation status
-[CI build #20](https://github.com/Jreddysdev/credit-verification-platform/actions/runs/49984436902) passed 12 tests, including Kafka recovery. CI build #29 passed the security revision after enabling observability in the integration test context. Build #28 exposed a missing Prometheus endpoint in that test context. The Angular dashboard source is now included; frontend build and browser integration validation remain pending. AWS EKS deployment remains planned. Do not expose this local demo directly to the internet.
+[CI build #20](https://github.com/Jreddysdev/credit-verification-platform/actions/runs/49984436902) passed 12 tests, including Kafka recovery. CI build #29 passed the security revision after enabling observability in the integration test context. Build #28 exposed a missing Prometheus endpoint in that test context. The Angular dashboard source is now included; the Angular production build passed in [CI build #41](https://github.com/Jreddysdev/credit-verification-platform/actions/runs/49987327401). Browser tests added subsequently await validation. AWS EKS deployment remains planned. Do not expose this local demo directly to the internet.
 
 ## Stop the database
 `docker compose down` stops the database while retaining local data. `docker compose down -v` also deletes the local demo data.
@@ -59,3 +59,6 @@ npm install
 npm start
 ```
 Open http://127.0.0.1:4200 and paste the token into API session. Submit or retrieve a synthetic reference. The development proxy forwards /api to localhost:8080; the token stays in component memory. Node.js 22 (22.12 or later) is required. The dashboard does not implement a production login flow or persistent token storage. Run `npm run build` to compile the frontend.
+
+## Browser testing
+From frontend, run npm install and npx playwright install chromium. Run npm run test:ui for isolated UI tests with mocked HTTP responses. With a disposable PostgreSQL database and the backend running on port 8080, export the same JWT_SECRET used by the backend and run npm run test:e2e. These tests create synthetic records. GitHub Actions provisions its own database and runs the browser suites independently; Kafka is disabled in the browser job and tested separately. Failure traces and backend logs are retained as CI artifacts. Dependency lockfile and production identity provider remain outstanding.
